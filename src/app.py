@@ -265,7 +265,7 @@ def main(argv: list[str] | None = None) -> int:
             else settings.translation_target_language
         )
         prefetch_model_async(voice_language)
-        if store.current.translation_enabled:
+        if settings.translation_enabled:
             from src.services.translation.pairs import prefetch_translation_route
 
             prefetch_translation_route(

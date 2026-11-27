@@ -60,21 +60,6 @@ HF_MODELS: dict[str, str] = {
     "en-tr": "Helsinki-NLP/opus-mt-tc-big-en-tr",
 }
 
-ROUTES: dict[str, tuple[str, ...]] = {
-    "en": ("en-zh",),
-    "de": ("de-zh",),
-    "ja": ("ja-en", "en-zh"),
-    "ko": ("ko-en", "en-zh"),
-    "ru": ("ru-en", "en-zh"),
-    "fr": ("fr-en", "en-zh"),
-    "es": ("es-en", "en-zh"),
-    "th": ("th-en", "en-zh"),
-    "id": ("id-en", "en-zh"),
-    "vi": ("vi-en", "en-zh"),
-    "tr": ("tr-en", "en-zh"),
-    "pt": ("romance-en", "en-zh"),
-}
-
 MODEL_FILES = ("model.bin", "config.json")
 PACK_REPOSITORY = "Unbakedcookie/live-translator-models"
 PACK_REVISION = "50473df5681764ebdef107dd78f7d21da66c28a7"
@@ -384,6 +369,15 @@ def route_between(
             visited.add(next_node)
             queue.append((next_node, next_path))
     return ()
+
+
+# Keep the public route map for existing callers, but derive it from the model graph so the
+# same pair routes are not maintained in two separate tables.
+ROUTES: dict[str, tuple[str, ...]] = {
+    language: route_between(language, "zh-Hans")
+    for language in dict.fromkeys(source for source, _ in PAIR_ENDPOINTS.values())
+    if language != "zh"
+}
 
 
 def runtime_route_between(
