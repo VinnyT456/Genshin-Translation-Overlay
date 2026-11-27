@@ -1,0 +1,100 @@
+name: Build desktop releases
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: Build macOS disk image
+    runs-on: macos-15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install app and packaging dependencies
+        run: uv sync --frozen --no-default-groups --group build
+      - name: Build the app bundle
+        run: uv run python scripts/build_package.py
+      - name: Smoke-check the packaged app
+        run: dist/GenshinDialogueTranslator.app/Contents/MacOS/GenshinDialogueTranslator --help
+      - name: Create DMG
+        run: |
+          mkdir -p dist/dmg
+          cp -R dist/GenshinDialogueTranslator.app dist/dmg/
+          ln -s /Applications dist/dmg/Applications
+          hdiutil create \
+            -volname "Genshin Dialogue Translator" \
+            -srcfolder dist/dmg \
+            -ov -format UDZO \
+            dist/GenshinDialogueTranslator-macos-arm64.dmg
+      - name: Upload DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64-dmg
+          path: dist/GenshinDialogueTranslator-macos-arm64.dmg
+          if-no-files-found: error
+
+  windows:
+    name: Build Windows executable
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install app and packaging dependencies
+        run: uv sync --frozen --no-default-groups --group build
+      - name: Build the executable
+        run: uv run python scripts/build_package.py
+      - name: Smoke-check the packaged executable
+        run: dist/GenshinDialogueTranslator.exe --help
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-exe
+          path: dist/GenshinDialogueTranslator.exe
+          if-no-files-found: error
+
+  publish:
+    name: Attach builds to GitHub Release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download macOS DMG
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-arm64-dmg
+          path: release
+      - name: Download Windows executable
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-x64-exe
+          path: release
+      - name: Publish release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*

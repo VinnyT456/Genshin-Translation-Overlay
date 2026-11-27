@@ -1,0 +1,25 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+.DS_Store
+.pytest_cache/
+.ruff_cache/
+.impeccable/
+
+# Local source and intermediate files for the redacted README demo.
+docs/media/source-demo.mp4
+docs/media/demo-optimized.mp4
+
+# Downloaded and converted models (the translation model is about 450 MB). They normally live
+# in ~/Library/Application Support, but --output-dir can put them inside the project.
+/models/
+m2m100*/
+*.ct2
+.impeccable/mocks/

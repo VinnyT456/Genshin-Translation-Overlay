@@ -1,0 +1,52 @@
+[project]
+name = "genshin-dialog-translator"
+version = "0.1.0"
+description = "A real-time Genshin dialogue translator and language-learning HUD"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.14"
+dependencies = [
+    "beautifulsoup4>=4.14.2",
+    "cachetools>=8.0.3",
+    "ctranslate2>=4.9.1",
+    "httpx>=0.28.1",
+    "jieba>=0.42.1",
+    "numpy>=2.3.3,<2.4",
+    "onnxruntime>=1.32.0",
+    "opencc-python-reimplemented>=0.1.7",
+    "opencv-python>=5.1.0.95",
+    "paddleocr==3.7.0",
+    "pydantic>=2.14.4",
+    "pyobjc-framework-cocoa>=13.1; sys_platform == 'darwin'",
+    "pyobjc-framework-quartz>=13.1; sys_platform == 'darwin'",
+    "pypinyin>=0.55.0",
+    "pyqt6>=6.12.1",
+    "sentencepiece>=0.2.3",
+    "sherpa-onnx>=2.0.3",
+    # Marian / Opus-MT tokenizer at run time; the model itself runs in CTranslate2.
+    "sacremoses>=0.2.0",
+    "transformers>=5.24.1",
+    "windows-capture==2.0.1; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+llama = [
+    "llama-cpp-python>=0.3.16",
+]
+
+[dependency-groups]
+build = [
+    "pyinstaller>=6.22.3",
+]
+dev = [
+    "pytest>=9.2.0",
+]
+models = [
+    # Needed only by scripts/prepare_translation_model.py to convert a pair once.
+    "torch>=2.15.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = ["slow: loads the OCR or translation models (several seconds)"]
