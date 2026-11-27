@@ -9,9 +9,11 @@ in several languages and translated to English or Chinese.
 
 ## A quick look
 
-Click the image to watch the demo. I blurred the player UID throughout the video.
+The redacted demo plays inline below. The player UID is blurred throughout.
 
-[![Watch the demo video](docs/images/demo-poster.jpg)](docs/media/demo.mp4)
+https://github.com/user-attachments/assets/d2513984-2096-44ae-a022-2edb824c9663
+
+[Download the redacted demo](docs/media/demo.mp4)
 
 <details>
 <summary>More screenshots</summary>
