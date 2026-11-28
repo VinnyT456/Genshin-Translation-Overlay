@@ -16,9 +16,13 @@ All of them are fields of `AppSettings` (`src/models/settings.py`).
 from __future__ import annotations
 
 import sys
+import threading
+
+from PyQt6.QtCore import QObject, pyqtSignal
+from PyQt6.QtWidgets import QLabel
 
 from src.capture.languages import choices
-from src.i18n import LANGUAGES as LANGUAGES_UI
+from src.i18n import LANGUAGES as LANGUAGES_UI, t
 from src.models.settings import SettingsStore
 from src.paths import DEFAULT_LLAMA_MODEL
 from src.ui.settings.page import SettingsPage
@@ -46,6 +50,12 @@ TRANSLATION_DEVICE_HINT = (
     if sys.platform == "darwin"
     else "CUDA needs a compatible NVIDIA driver and CTranslate2 build. This only affects Marian; llama.cpp uses GPU layers below."
 )
+
+
+class ModelDownloadSignals(QObject):
+    """Deliver background model-download status updates to the settings UI safely."""
+
+    status = pyqtSignal(str)
 
 
 class LanguagesPage(SettingsPage):
@@ -126,3 +136,77 @@ class LanguagesPage(SettingsPage):
             99,
             hint="0 = CPU only. Raise on Apple Silicon / CUDA builds of llama-cpp-python.",
         )
+
+        self.section("Offline models")
+        self.download_signals = ModelDownloadSignals(self)
+        self.download_status = QLabel(t("Models are stored on your device and are not included with the app."))
+        self.download_status.setObjectName("hint")
+        self.download_status.setWordWrap(True)
+        self.download_signals.status.connect(self.set_download_status)
+        self.download_button = self.button(
+            "Download selected models",
+            self.download_selected_models,
+            "Download the selected translation and voice files now so first use does not have to fetch them.",
+        )
+        self.add_row(self.download_status)
+
+    def set_download_status(self, message: str) -> None:
+        self.download_status.setText(t(message))
+        self.download_button.setEnabled(message != "Preparing selected models…")
+        self.download_button.setText(
+            t("Downloading models…") if message == "Preparing selected models…" else t("Download selected models")
+        )
+
+    def download_selected_models(self) -> None:
+        """Download the selected Marian route and voice without blocking the settings window."""
+        if hasattr(self, "download_thread") and self.download_thread.is_alive():
+            return
+
+        settings = self.store.current
+        voice_language = (
+            settings.source_language
+            if settings.tts_read_original or not settings.translation_enabled
+            else settings.translation_target_language
+        )
+        self.download_button.setEnabled(False)
+        self.download_button.setText(t("Downloading models…"))
+        self.download_status.setText(t("Preparing selected models…"))
+
+        def prepare() -> None:
+            failures: list[str] = []
+
+            def finished(error: str | None) -> None:
+                if error:
+                    failures.append(error)
+
+            try:
+                from src.services.speech import prefetch_model_async
+
+                speech_thread = prefetch_model_async(voice_language, finished)
+                translation_thread = None
+                if settings.translation_enabled and settings.translation_backend == "marian":
+                    from src.services.translation.pairs import prefetch_translation_route
+
+                    translation_thread = prefetch_translation_route(
+                        settings.source_language,
+                        settings.translation_target_language,
+                        finished,
+                    )
+
+                for worker in (speech_thread, translation_thread):
+                    if worker is not None:
+                        worker.join()
+            except Exception as error:
+                failures.append(str(error))
+
+            if failures:
+                message = "Some models could not be downloaded. Check your connection and try again."
+            elif settings.translation_enabled and settings.translation_backend == "llama":
+                message = "Voice model is ready. Choose a local GGUF file for llama.cpp translation."
+            else:
+                message = "Selected model files are downloaded."
+            self.download_signals.status.emit(message)
+
+        self.download_signals.status.emit("Preparing selected models…")
+        self.download_thread = threading.Thread(target=prepare, name="selected-model-download", daemon=True)
+        self.download_thread.start()

@@ -130,16 +130,22 @@ class CaptureService(QObject):
 
         def load() -> None:
             log("capture", f"Loading OCR models for {language} in parallel (the first run may take a while)...")
+            self.set_ocr_progress(0, load_id)
             try:
                 with ThreadPoolExecutor(max_workers=2, thread_name_prefix="ocr-model") as pool:
                     futures = (
                         pool.submit(ocr.load, language),
                         pool.submit(text_detector.load),
                     )
+                    completed = 0
                     for future in as_completed(futures):
                         future.result()
+                        completed += 1
+                        self.set_ocr_progress(50 if completed == 1 else 100, load_id)
             except Exception as error:
                 log("capture", f"OCR or text detector failed to load: {error}")
+                if load_id == self.ocr_load_id:
+                    self.set_ocr_progress(-1, load_id)
                 return
             if load_id != self.ocr_load_id:
                 return  # a newer language load started meanwhile
@@ -154,6 +160,14 @@ class CaptureService(QObject):
             return
         self.ocr_ready = ready
         self.bridge.ocr_ready.emit(ready)
+
+    def set_ocr_progress(self, progress: int, load_id: int | None = None) -> None:
+        """Send OCR model-load progress to the HUD (called from the loader thread)."""
+        if progress != -1 and progress != 0 and progress != 50 and progress != 100:
+            raise ValueError(f"Unexpected OCR load progress: {progress}")
+        if load_id is not None and load_id != self.ocr_load_id:
+            return
+        self.bridge.ocr_progress.emit(progress)
 
     # ----- finding the game (every second) -----
 

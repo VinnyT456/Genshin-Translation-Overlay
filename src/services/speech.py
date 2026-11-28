@@ -175,12 +175,19 @@ def _download_model(progress: Callable[[int], None], language: str) -> None:
     progress(100)
 
 
-def prefetch_model_async(language: str) -> threading.Thread | None:
-    """Prepare the selected voice in the background alongside OCR and translation models."""
+def prefetch_model_async(
+    language: str,
+    on_done: Callable[[str | None], None] | None = None,
+) -> threading.Thread | None:
+    """Prepare the selected voice in the background; optionally report an error to the UI."""
     language = normalise(language)
     if language == "th" or language not in {"zh-Hans", "zh-Hant", *SUPERTONIC_LANGUAGES}:
+        if on_done:
+            on_done(None)
         return None
     if model_ready(language):
+        if on_done:
+            on_done(None)
         return None
 
     def warm() -> None:
@@ -189,9 +196,13 @@ def prefetch_model_async(language: str) -> threading.Thread | None:
             log("speech", f"Preparing the {model_label} voice model in the background...")
             download_model(lambda _percent: None, language)
             log("speech", "Voice model ready.")
+            if on_done:
+                on_done(None)
         except Exception as error:
             # TTS remains optional; a later Listen action retries the same safe download path.
             log("speech", f"Voice model will download when pronunciation is requested: {error}")
+            if on_done:
+                on_done(str(error))
 
     thread = threading.Thread(target=warm, name=f"speech-model-{language}", daemon=True)
     thread.start()

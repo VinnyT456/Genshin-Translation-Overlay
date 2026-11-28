@@ -182,6 +182,7 @@ class OverlayWindow(QWidget):
         self.live = None  # LiveDialogue when driven by capture; None in --demo
         self.capture_state = ""
         self.ocr_ready = True  # False while capture is warming the recognition model
+        self.ocr_progress = 100
         self.dialogue_visible = False  # capture sees a speaker and a line right now
         self.last_ocr: tuple[str, str] | None = None  # (speaker, line) behind self.dialogue
         self.history_entry_id: str | None = None  # one entry follows OCR growth until the next line
@@ -440,12 +441,20 @@ class OverlayWindow(QWidget):
     def set_ocr_ready(self, ready: bool) -> None:
         """Capture finished (or started) loading the text-recognition model."""
         self.ocr_ready = ready
+        self.ocr_progress = 100 if ready else 0
         self.refresh_all(self.settings_store.current)
+
+    def set_ocr_progress(self, progress: int) -> None:
+        """Update the small loading indicator in the HUD without opening a terminal."""
+        self.ocr_progress = progress
+        self.refresh_status(self.settings_store.current)
 
     def refresh_status(self, settings: AppSettings) -> None:
         """Pick the status badge from capture + OCR readiness and whether dialogue is on screen."""
         if self.live is None:
             badge = "demo"
+        elif self.ocr_progress < 0:
+            badge = "ocr_error"
         elif not self.ocr_ready:
             badge = "loading_ocr"
         elif self.capture_state == "live":
@@ -453,6 +462,8 @@ class OverlayWindow(QWidget):
         else:
             badge = BADGE_FOR_CAPTURE_STATE.get(self.capture_state, "offline")
         self.status_badge.set_state(badge)
+        if badge == "loading_ocr":
+            self.status_badge.set_ocr_progress(self.ocr_progress)
         # While empty, the waiting card explains the same state in words.
         self.idle_state.set_state(badge)
 
@@ -496,8 +507,8 @@ class OverlayWindow(QWidget):
             display.speaker.name_localized or display.speaker.name_original
         )
         self.speaker_card.setVisible(show_speaker)
-        # While waiting, the banner already says so — hide the badge unless OCR is still loading.
-        show_badge = settings.show_status_badge and (not self.is_idle() or not self.ocr_ready)
+        # Keep OCR loading/failure visible even if the optional live-status badge is hidden.
+        show_badge = not self.ocr_ready or (settings.show_status_badge and not self.is_idle())
         self.status_badge.setVisible(show_badge)
         # Give the slack to the speaker card when it is shown, otherwise to the stretch.
         self.speaker_row.setStretch(0, 1 if show_speaker else 0)

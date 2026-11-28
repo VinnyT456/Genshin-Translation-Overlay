@@ -12,3 +12,4 @@ class CaptureBridge(QObject):
     capture_error = pyqtSignal(str)  # human-readable problem description
     capture_state = pyqtSignal(str)  # one of the CaptureState values in service.py
     ocr_ready = pyqtSignal(bool)  # False while the recognition model is still loading
+    ocr_progress = pyqtSignal(int)  # 0 = loading, 50 = one of two OCR models ready, 100 = ready, -1 = failed

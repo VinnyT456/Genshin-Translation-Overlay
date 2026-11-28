@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-APP_NAME = "GenshinDialogueTranslator"
+APP_NAME = "Genshin Dialogue Translator"
 
 
 def main() -> int:
@@ -59,6 +59,8 @@ def main() -> int:
         "transformers.models.marian.configuration_marian",
         "--name",
         APP_NAME,
+        "--icon",
+        str(ROOT / "assets" / ("app_icon.ico" if sys.platform == "win32" else "app_icon.icns")),
         "--add-data",
         f"{ROOT / 'data' / 'genshin_terms.json'}{os.pathsep}data",
     ]

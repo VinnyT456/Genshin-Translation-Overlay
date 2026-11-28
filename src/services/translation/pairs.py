@@ -17,11 +17,12 @@ import hashlib
 import json
 import shutil
 import stat
-import threading
 import tempfile
+import threading
 import time
 import urllib.request
 import zipfile
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -398,9 +399,14 @@ def runtime_route_between(
     return route or route_between(source_language, target_language)
 
 
-def prefetch_translation_route(source_language: str, target_language: str) -> threading.Thread | None:
-    """Download the selected route off the UI thread, fetching independent hops in parallel."""
+def prefetch_translation_route(
+    source_language: str,
+    target_language: str,
+    on_done: Callable[[str | None], None] | None = None,
+) -> threading.Thread | None:
+    """Download the selected route off the UI thread and optionally report its result."""
     def prepare() -> None:
+        failure: str | None = None
         try:
             route = runtime_route_between(source_language, target_language)
             catalog = preconverted_catalog()
@@ -409,19 +415,31 @@ def prefetch_translation_route(source_language: str, target_language: str) -> th
                 for pair in route
                 if pair in catalog and pair_dir(pair).problem() is not None
             ]
+            unavailable = not catalog and any(
+                pair_dir(pair).problem() is not None for pair in route
+            )
+            if unavailable:
+                raise RuntimeError(
+                    "The model list could not be reached. Check your internet connection and try again."
+                )
             if not missing:
                 return
-            with ThreadPoolExecutor(max_workers=min(2, len(missing)), thread_name_prefix="translation-model") as pool:
+            with ThreadPoolExecutor(
+                max_workers=min(2, len(missing)), thread_name_prefix="translation-model"
+            ) as pool:
                 futures = [pool.submit(prepare_preconverted_pair, pair) for pair in missing]
                 for future in futures:
-                    try:
-                        future.result()
-                    except Exception as error:
-                        log("translation", f"Could not download a translation model: {error}")
+                    future.result()
         except Exception as error:
             log("translation", f"Translation model download will retry when needed: {error}")
+            failure = str(error)
+        finally:
+            if on_done:
+                on_done(failure)
 
     if language_node(source_language) == language_node(target_language):
+        if on_done:
+            on_done(None)
         return None
     thread = threading.Thread(target=prepare, name="translation-model-prefetch", daemon=True)
     thread.start()

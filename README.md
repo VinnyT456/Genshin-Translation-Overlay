@@ -40,11 +40,15 @@ Install [uv](https://docs.astral.sh/uv/), then start the app:
 uv run --no-dev python run.py
 ```
 
-On first launch, the app starts downloading the OCR reader, text detector, selected speech voice,
-and the translation route for the chosen language pair in the background. Those downloads run at
-the same time; the HUD remains responsive while they finish. Later launches reuse the cached files.
-The app downloads only the translation route it needs. English↔Chinese routes are available in the
-packaged app; other source languages can use an English bridge where a matching model pack exists.
+Model weights are kept outside the installer and saved locally on your device. On first launch, the
+OCR reader and text detector are downloaded as needed; the HUD shows their loading progress. Open
+Settings → Languages → Offline models and choose **Download selected models** to prepare the voice
+and translation models before you need them. If you skip that step, those models download the first
+time you use translation or pronunciation. Later launches reuse downloaded files.
+
+The app downloads only the translation route it needs. English↔Chinese model packs can be
+downloaded directly by the app; other source languages can use an English bridge where a matching
+model pack exists.
 
 If a model download is interrupted, the app retries when that feature is needed again. Translation
 text stays on your computer; the app does not send game dialogue to a translation service.
@@ -57,16 +61,18 @@ game. For a translation route that is not in the automatic model catalog, prepar
 
 1. Start Genshin Impact in windowed or borderless mode, then open the translator. On macOS, grant
    Screen Recording access to the app or terminal you launched it from, then restart that launcher.
-2. Wait for the HUD to show **Live**. On a first run, model downloads begin automatically; the
-   first OCR setup can take a little while. The selected game-text language controls which OCR
-   reader is loaded.
+2. Wait for the OCR progress bar to finish and the HUD to show **Live**. The first OCR setup can
+   take a little while because its reader and text detector are downloaded on first use. The
+   selected game-text language controls which OCR reader is loaded.
 3. Use the language selectors in the HUD to choose the game’s text language and whether you want
    the translation in English or Chinese. Translation begins when the dialogue is read and its
    text settles. Chinese output includes pinyin when that learning aid is enabled.
 4. Click a word or its pinyin to hear that word. Use **Listen** for the full line, and open
    **Vocabulary** or **Breakdown** for definitions and grammar notes. Speech is generated locally.
-5. Open **Settings** to adjust the HUD, OCR confidence, pinyin, vocabulary help, grammar notes,
-   and voice. If capture is not working, run `uv run python run.py --check-capture` for a diagnostic.
+5. Open **Settings → Languages → Offline models** and select **Download selected models** to
+   prepare the selected translation and voice models. Use the other settings pages to adjust OCR
+   confidence, pinyin, vocabulary help, grammar notes, and voice. If capture is not working, run
+   `uv run python run.py --check-capture` for a diagnostic.
 
 The HUD follows the game window. On Windows, hold **Alt** to temporarily use the HUD when
 click-through is on; on macOS, hold **Option**.

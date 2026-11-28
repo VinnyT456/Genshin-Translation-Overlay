@@ -31,22 +31,22 @@ jobs:
       - name: Build the app bundle
         run: uv run python scripts/build_package.py
       - name: Smoke-check the packaged app
-        run: dist/GenshinDialogueTranslator.app/Contents/MacOS/GenshinDialogueTranslator --help
+        run: '"dist/Genshin Dialogue Translator.app/Contents/MacOS/Genshin Dialogue Translator" --help'
       - name: Create DMG
         run: |
           mkdir -p dist/dmg
-          cp -R dist/GenshinDialogueTranslator.app dist/dmg/
+          cp -R "dist/Genshin Dialogue Translator.app" dist/dmg/
           ln -s /Applications dist/dmg/Applications
           hdiutil create \
             -volname "Genshin Dialogue Translator" \
             -srcfolder dist/dmg \
             -ov -format UDZO \
-            dist/GenshinDialogueTranslator-macos-arm64.dmg
+            "dist/Genshin Dialogue Translator-macos-arm64.dmg"
       - name: Upload DMG
         uses: actions/upload-artifact@v4
         with:
           name: macos-arm64-dmg
-          path: dist/GenshinDialogueTranslator-macos-arm64.dmg
+          path: "dist/Genshin Dialogue Translator-macos-arm64.dmg"
           if-no-files-found: error
 
   windows:
@@ -68,12 +68,12 @@ jobs:
       - name: Build the executable
         run: uv run python scripts/build_package.py
       - name: Smoke-check the packaged executable
-        run: dist/GenshinDialogueTranslator.exe --help
+        run: '& "dist/Genshin Dialogue Translator.exe" --help'
       - name: Upload executable
         uses: actions/upload-artifact@v4
         with:
           name: windows-x64-exe
-          path: dist/GenshinDialogueTranslator.exe
+          path: "dist/Genshin Dialogue Translator.exe"
           if-no-files-found: error
 
   publish:

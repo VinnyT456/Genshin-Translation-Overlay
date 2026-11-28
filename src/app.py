@@ -196,6 +196,7 @@ def start_capture(app: QApplication, store: SettingsStore, window) -> None:
     # The HUD itself.
     bridge.capture_state.connect(window.set_capture_state)
     bridge.ocr_ready.connect(window.set_ocr_ready)
+    bridge.ocr_progress.connect(window.set_ocr_progress)
     bridge.dialogue_visible.connect(window.set_dialogue_visible)
     bridge.dialogue_text.connect(window.show_live_dialogue)  # progressive OCR text
     bridge.dialogue_ready.connect(window.translate_settled_dialogue)  # translate after OCR settles
@@ -251,28 +252,11 @@ def main(argv: list[str] | None = None) -> int:
     app.aboutToQuit.connect(live.stop)
 
     window = start_hud(app, store, live)
-    # Show the HUD first; kick off capture + the translation model on the next event-loop
-    # tick so the first paint is not fighting disk/CPU with those loads. Each selected model
-    # family warms on its own worker, so downloads overlap instead of serializing startup.
+    # Show the HUD first, then start capture on the next event-loop tick so the first paint is
+    # not competing with OCR initialization. Translation and voice models stay optional and
+    # can be prepared from Settings before they are needed.
     def after_first_paint() -> None:
         start_capture(app, store, window)
-        from src.services.speech import prefetch_model_async
-
-        settings = store.current
-        voice_language = (
-            settings.source_language
-            if settings.tts_read_original or not settings.translation_enabled
-            else settings.translation_target_language
-        )
-        prefetch_model_async(voice_language)
-        if settings.translation_enabled:
-            from src.services.translation.pairs import prefetch_translation_route
-
-            prefetch_translation_route(
-                settings.source_language,
-                settings.translation_target_language,
-            )
-            window.ensure_translator_started()
 
     QTimer.singleShot(0, after_first_paint)
     focus_game()
